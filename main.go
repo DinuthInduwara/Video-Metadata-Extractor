@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"time"
 
 	"video-meta-extractor/internal/progress"
 	"video-meta-extractor/internal/sprite"
@@ -18,7 +17,6 @@ import (
 func main() {
 	videoPath := flag.String("input", "", "Path to input video file (required)")
 	outputDir := flag.String("output", "output", "Directory for sprite sheets and VTT")
-	segDurMin := flag.Int("segment", 5, "Segment duration in minutes")
 	concurrency := flag.Int("concurrency", 4, "Max concurrent FFmpeg processes")
 	silent := flag.Bool("silent", false, "Suppress FFmpeg progress output")
 	flag.Parse()
@@ -45,16 +43,14 @@ func main() {
 		cancel()
 	}()
 
-	segDur := time.Duration(*segDurMin) * time.Minute
-
 	log.Printf("processing: %s", *videoPath)
 	log.Printf("output dir: %s", *outputDir)
-	log.Printf("segment duration: %v, concurrency: %d", segDur, *concurrency)
+	log.Printf("sprite grid: %dx%d, thumb interval: 5s, concurrency: %d",
+		sprite.Cols, sprite.Rows, *concurrency)
 
 	genResult, err := sprite.Generate(ctx, sprite.Options{
 		OutputDir:   *outputDir,
 		VideoPath:   *videoPath,
-		SegmentDur:  segDur,
 		Concurrency: *concurrency,
 		Reporter:    reporter,
 	})
@@ -68,11 +64,11 @@ func main() {
 	}
 
 	vttGen := vtt.New(vtt.Config{
-		SegmentDuration: segDur.Seconds(),
-		GridCols:        sprite.Cols,
-		GridRows:        sprite.Rows,
-		ThumbWidth:      sprite.ThumbWidth,
-		ThumbHeight:     sprite.ThumbHeight,
+		GridCols:      sprite.Cols,
+		GridRows:      sprite.Rows,
+		ThumbWidth:    sprite.ThumbWidth,
+		ThumbHeight:   sprite.ThumbHeight,
+		ThumbInterval: 5.0,
 	})
 
 	totalDur := genResult.Segments[len(genResult.Segments)-1].EndSec - genResult.Segments[0].StartSec

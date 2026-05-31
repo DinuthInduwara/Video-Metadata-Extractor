@@ -21,12 +21,11 @@ type Entry struct {
 }
 
 type Config struct {
-	SegmentDuration   float64
-	GridCols          int
-	GridRows          int
-	ThumbWidth        int
-	ThumbHeight       int
-	ThumbInterval     float64
+	GridCols      int
+	GridRows      int
+	ThumbWidth    int
+	ThumbHeight   int
+	ThumbInterval float64
 }
 
 type Generator struct {
@@ -38,10 +37,6 @@ func New(cfg Config) *Generator {
 }
 
 func (g *Generator) Generate(spriteFiles []string, startSec float64, totalDuration float64) (string, error) {
-	if g.cfg.ThumbInterval <= 0 {
-		g.cfg.ThumbInterval = g.cfg.SegmentDuration / float64(g.cfg.GridCols*g.cfg.GridRows)
-	}
-
 	entries := g.buildEntries(spriteFiles, startSec, totalDuration)
 	return g.render(entries), nil
 }

@@ -11,18 +11,20 @@ import (
 	"sort"
 	"strings"
 	"sync"
-	"time"
 
 	"video-meta-extractor/internal/progress"
 )
 
 const (
-	DefaultSegDur   = 5 * time.Minute
 	Cols            = 10
 	Rows            = 20
 	TotalThumbnails = Cols * Rows
 	ThumbWidth      = 160
 	ThumbHeight     = 90
+
+	thumbInterval = 5.0
+
+	chunkDuration = thumbInterval * float64(TotalThumbnails)
 )
 
 type Segment struct {
@@ -39,7 +41,6 @@ type GenerateResult struct {
 type Options struct {
 	OutputDir   string
 	VideoPath   string
-	SegmentDur  time.Duration
 	Concurrency int
 	Reporter    progress.Reporter
 }
@@ -54,12 +55,7 @@ func Generate(ctx context.Context, opts Options) (*GenerateResult, error) {
 		return nil, fmt.Errorf("probe duration: %w", err)
 	}
 
-	segDur := opts.SegmentDur
-	if segDur <= 0 {
-		segDur = DefaultSegDur
-	}
-
-	totalSegs := int(math.Ceil(dur / segDur.Seconds()))
+	totalSegs := int(math.Ceil(dur / chunkDuration))
 
 	type segResult struct {
 		idx     int
@@ -88,22 +84,22 @@ func Generate(ctx context.Context, opts Options) (*GenerateResult, error) {
 				return
 			}
 
-			startSec := float64(idx) * segDur.Seconds()
-			chunkDur := segDur.Seconds()
-			if startSec+chunkDur > dur {
-				chunkDur = dur - startSec
+			startSec := float64(idx) * chunkDuration
+			segDur := chunkDuration
+			if startSec+segDur > dur {
+				segDur = dur - startSec
 			}
 
 			spriteName := fmt.Sprintf("sprite_%03d.jpg", idx)
 			spritePath := filepath.Join(opts.OutputDir, spriteName)
 
-			err := generateSprite(ctx, opts.VideoPath, startSec, chunkDur, spritePath, opts.Reporter)
+			err := generateSprite(ctx, opts.VideoPath, startSec, segDur, spritePath, opts.Reporter)
 			resultCh <- segResult{
 				idx: idx,
 				segment: Segment{
 					Index:    idx,
 					StartSec: startSec,
-					EndSec:   startSec + chunkDur,
+					EndSec:   startSec + segDur,
 					Sprite:   spriteName,
 				},
 				err: err,
@@ -135,8 +131,7 @@ func Generate(ctx context.Context, opts Options) (*GenerateResult, error) {
 }
 
 func generateSprite(ctx context.Context, videoPath string, startSec, chunkDur float64, outPath string, reporter progress.Reporter) error {
-	fpsInterval := chunkDur / float64(TotalThumbnails)
-	vf := fmt.Sprintf("fps=1/%.4f,scale=%d:%d,tile=%dx%d", fpsInterval, ThumbWidth, ThumbHeight, Cols, Rows)
+	vf := fmt.Sprintf("fps=1/%d,scale=%d:%d,tile=%dx%d", int(thumbInterval), ThumbWidth, ThumbHeight, Cols, Rows)
 
 	args := []string{
 		"-ss", fmt.Sprintf("%.3f", startSec),

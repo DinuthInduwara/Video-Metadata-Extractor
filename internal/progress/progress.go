@@ -76,7 +76,9 @@ func Parse(r io.Reader, reporter Reporter) error {
 		case "fps":
 			stats.FPS, parseErr = strconv.ParseFloat(val, 64)
 		case "total_size":
-			stats.TotalSize, parseErr = strconv.ParseInt(val, 10, 64)
+			if val != "N/A" {
+				stats.TotalSize, parseErr = strconv.ParseInt(val, 10, 64)
+			}
 		case "out_time_us":
 			stats.OutTimeUs, parseErr = strconv.ParseInt(val, 10, 64)
 		case "out_time_ms":
